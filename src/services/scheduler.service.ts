@@ -1,8 +1,10 @@
 import cron from 'node-cron';
 import { NotificationConfig } from '../models/NotificationConfig';
+import { DevicePushToken } from '../models/DevicePushToken';
 import { generateDailyOverviewMessage, sendTelegramMessage } from './telegram.service';
 import { sendWhatsAppMessage, generateShiftReport } from './whatsapp.service';
 import { fetchDailyReportData, generateDailyReportPDF } from './pdfReport.service';
+import { dispatchDailyReportToOwnerApp } from './appPush.service';
 import { env } from '../config/env';
 
 /**
@@ -57,9 +59,10 @@ export const initNotificationScheduler = () => {
 
           // 1. Generate Comprehensive Daily Business & Profit Report with Branded PDF
           const dailyReport = await generateShiftReport(shopId, 'daily', dateString);
+          const channelsSent: string[] = [];
 
           // 2. Dispatch via WhatsApp if enabled
-          if ((channel === 'WHATSAPP' || channel === 'BOTH') && config.whatsappPhoneNumber) {
+          if ((channel === 'WHATSAPP' || channel === 'BOTH' || channel === 'ALL') && config.whatsappPhoneNumber) {
             const waResult = await sendWhatsAppMessage(
               shopId,
               config.whatsappPhoneNumber,
@@ -70,6 +73,7 @@ export const initNotificationScheduler = () => {
               }
             );
             if (waResult.success) {
+              channelsSent.push('WHATSAPP');
               console.log(`[Scheduler] Daily WhatsApp report sent to ${config.whatsappPhoneNumber} for Shop ${shopId}`);
             } else {
               console.warn(`[Scheduler] Daily WhatsApp delivery notice for Shop ${shopId}:`, waResult.error);
@@ -77,7 +81,7 @@ export const initNotificationScheduler = () => {
           }
 
           // 3. Dispatch via Telegram if enabled and token configured
-          if ((channel === 'TELEGRAM' || channel === 'BOTH') && config.telegramChatId) {
+          if ((channel === 'TELEGRAM' || channel === 'BOTH' || channel === 'ALL') && config.telegramChatId) {
             try {
               let tgMessage = await generateDailyOverviewMessage(shopId, dateString);
               let pdfBuffer = dailyReport.pdfBuffer;
@@ -90,13 +94,33 @@ export const initNotificationScheduler = () => {
               }
 
               await sendTelegramMessage(config.telegramChatId, tgMessage, pdfBuffer, fileName);
+              channelsSent.push('TELEGRAM');
               console.log(`[Scheduler] Telegram daily report sent to ${config.telegramChatId} for Shop ${shopId}`);
             } catch (tgErr) {
               console.error(`[Scheduler] Error sending Telegram report to ${config.telegramChatId}:`, tgErr);
             }
           }
 
-          // 4. Update lastSentDate marker
+          // 4. Dispatch via Owner Mobile App Push + DailyReportLog (isolated non-blocking)
+          try {
+            const shouldDispatchApp =
+              channel === 'APP' ||
+              channel === 'ALL' ||
+              (await DevicePushToken.exists({ shopId: config.shopId, isActive: true })) !== null;
+
+            if (shouldDispatchApp) {
+              await dispatchDailyReportToOwnerApp(shopId, {
+                dateStr: dateString,
+                precomputedReport: dailyReport,
+                channelsSent,
+              });
+              console.log(`[Scheduler] Owner App daily report logged/pushed for Shop ${shopId}`);
+            }
+          } catch (appErr) {
+            console.error(`[Scheduler] Error dispatching Owner App push for Shop ${shopId}:`, appErr);
+          }
+
+          // 5. Update lastSentDate marker
           config.lastSentDate = dateString;
           await config.save();
         } catch (configErr) {

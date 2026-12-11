@@ -220,7 +220,12 @@ export const updateNotificationConfig = async (req: Request, res: Response, next
 
     const phone = (whatsappPhoneNumber || whatsappNumber || '').trim();
     const tgChatId = (telegramChatId || '').trim();
-    const chosenChannel: NotificationChannel = channel || (phone ? 'WHATSAPP' : 'TELEGRAM');
+    const allowedChannels: NotificationChannel[] = ['WHATSAPP', 'TELEGRAM', 'BOTH', 'APP', 'ALL'];
+    const chosenChannel: NotificationChannel = allowedChannels.includes(channel)
+      ? channel
+      : phone
+        ? 'WHATSAPP'
+        : 'APP';
 
     // Time validations
     const timeRegex = /^\d{2}:\d{2}$/;

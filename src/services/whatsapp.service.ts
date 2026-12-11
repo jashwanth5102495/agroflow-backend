@@ -543,6 +543,8 @@ export const generateDailyReport = async (
     totalGrossSales: totalSales,
     totalGrossProfit: totalProfit,
     completedOrders,
+    dateStr,
+    reportData,
   };
 };
 

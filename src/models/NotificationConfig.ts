@@ -1,6 +1,6 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
-export type NotificationChannel = 'WHATSAPP' | 'TELEGRAM' | 'BOTH';
+export type NotificationChannel = 'WHATSAPP' | 'TELEGRAM' | 'BOTH' | 'APP' | 'ALL';
 
 export interface INotificationConfig extends Document {
   shopId: mongoose.Types.ObjectId;
@@ -26,7 +26,7 @@ const notificationConfigSchema = new Schema<INotificationConfig>(
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     channel: {
       type: String,
-      enum: ['WHATSAPP', 'TELEGRAM', 'BOTH'],
+      enum: ['WHATSAPP', 'TELEGRAM', 'BOTH', 'APP', 'ALL'],
       default: 'WHATSAPP',
     },
     telegramChatId: { type: String, trim: true, default: '' },

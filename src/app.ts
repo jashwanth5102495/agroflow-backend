@@ -91,6 +91,8 @@ import dashboardRoutes from './routes/dashboard.routes';
 import notificationRoutes from './routes/notification.routes';
 import adminRoutes from './routes/admin.routes';
 import subscriptionRoutes from './routes/subscription.routes';
+import ownerAppRoutes from './routes/ownerApp.routes';
+import otaRoutes from './routes/ota.routes';
 
 
 // API Routes
@@ -108,6 +110,8 @@ app.use('/api/v1/notifications', notificationRoutes);
 app.use('/api/v1/tenants', notificationRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/subscription', subscriptionRoutes);
+app.use('/api/v1/owner-app', ownerAppRoutes);
+app.use('/api/v1/ota', otaRoutes);
 
 // 404 Handler
 app.use(notFoundHandler);
